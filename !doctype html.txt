@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="fr" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PokéDex Binder Tracker</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script>tailwind.config={darkMode:'class',theme:{extend:{colors:{acc:'rgb(var(--a)/<alpha-value>)'}}}}</script>
+<style type="text/tailwindcss">
+:root{--a:99 102 241}
+[hidden]{display:none!important}
+.glass{@apply rounded-2xl border border-slate-200 bg-white/80 shadow-lg shadow-slate-900/5 backdrop-blur dark:border-white/10 dark:bg-slate-900/70}
+.btn{@apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium transition hover:border-acc disabled:opacity-40 dark:border-white/10}
+.on{@apply !border-acc !bg-acc !text-white}
+.field{@apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-acc dark:border-white/10 dark:bg-slate-950}
+dialog{@apply m-auto max-h-[92vh] w-[min(94vw,34rem)] overflow-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-white/10 dark:bg-slate-900 dark:text-slate-100}
+dialog::backdrop{@apply bg-slate-950/70 backdrop-blur-sm}
+dialog[open],.fade{animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.card{@apply relative flex min-w-0 flex-col items-center rounded-2xl border-2 bg-white p-2 text-center transition duration-200 hover:-translate-y-1 hover:shadow-xl dark:bg-slate-900}
+.card img{@apply aspect-square w-full object-contain}
+.t0{@apply border-slate-300 dark:border-slate-800}.t0 img{filter:grayscale(1);opacity:.3}
+.t1{@apply border-slate-400 dark:border-slate-200}
+.t2{@apply border-sky-400}
+.t3{@apply border-violet-500}
+.t4,.t5{border-color:transparent!important;background:linear-gradient(var(--bg),var(--bg)) padding-box,linear-gradient(var(--g)) border-box}
+.t4{--g:135deg,#fde68a,#d97706,#fef3c7,#b45309}
+.t5{--g:var(--ang),#f43f5e,#f59e0b,#22c55e,#06b6d4,#8b5cf6,#f43f5e;animation:rainbow 4s linear infinite}
+html{--bg:#fff}html.dark{--bg:#0f172a}
+@property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes rainbow{to{--ang:360deg}}
+.glow .t4{box-shadow:0 0 18px #f59e0b66}.glow .t5{box-shadow:0 0 22px #c084fc88}
+.nopos .pos,.nolang .lg{display:none}
+.b1{@apply bg-slate-500}.b0{@apply bg-slate-600}.b2{@apply bg-sky-600}.b3{@apply bg-violet-600}.b4{@apply bg-amber-600}.b5{@apply bg-gradient-to-r from-rose-500 via-amber-500 to-violet-500}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+<div id="loader" class="fixed inset-0 z-50 grid place-content-center gap-4 bg-slate-950 text-center text-white">
+ <div class="mx-auto h-16 w-16 animate-spin rounded-full border-4 border-white bg-[linear-gradient(#ef4444_50%,#fff_50%)]"></div>
+ <p id="loadMsg">Chargement des 1 025 Pokémon…</p>
+</div>
+
+<header class="sticky top-0 z-30 border-b border-slate-200 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/80">
+ <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
+  <div class="relative h-10 w-10 rounded-full border-[3px] border-slate-900 bg-[linear-gradient(#ef4444_45%,#0f172a_45%_55%,#fff_55%)] dark:border-white"><i class="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-900 bg-white"></i></div>
+  <div class="mr-auto"><h1 class="text-lg font-bold">PokéDex Binder Tracker</h1><p class="text-xs text-slate-500">Classeur National #0001–#1025 • 5 colonnes (20 pochettes/page)</p></div>
+  <button class="btn" data-act="sync">☁️ Synchro<span id="dot" class="h-3 w-3 rounded-full bg-slate-400"></span></button>
+  <button class="btn" data-act="prefs"><i data-lucide="settings" class="h-4 w-4"></i>Apparence</button>
+  <button class="btn" data-act="export"><i data-lucide="download" class="h-4 w-4"></i>Exporter (.json)</button>
+  <label class="btn cursor-pointer"><i data-lucide="upload" class="h-4 w-4"></i>Importer (.json)<input id="imp" type="file" accept=".json" class="sr-only"></label>
+  <nav class="flex w-full gap-2"><button class="btn" data-tab="dex">Pokédex National</button><button class="btn" data-tab="sets">Progression par extension</button></nav>
+ </div>
+</header>
+
+<main class="mx-auto max-w-7xl p-4">
+<section id="dex" class="fade space-y-4">
+ <div id="stats" class="grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
+ <div class="glass flex flex-wrap items-center gap-3 p-4">
+  <label class="flex items-center gap-2 font-medium"><input id="quick" type="checkbox" class="h-5 w-5 accent-[rgb(var(--a))]">Mode saisie rapide</label>
+  <div id="quickOpts" hidden class="flex flex-wrap items-center gap-2"><span class="rounded-full bg-acc px-2 text-xs text-white">Actif</span>
+   <select id="qTier" class="field !w-auto" aria-label="Palier"></select><select id="qLang" class="field !w-auto" aria-label="Langue"><option>FR</option><option>JP</option><option>EN</option></select></div>
+ </div>
+ <div class="glass space-y-3 p-4">
+  <div class="flex flex-wrap gap-2">
+   <div class="relative min-w-[14rem] flex-1"><input id="q" class="field pr-9" placeholder="Nom ou numéro (#0001, 150)"><button data-act="clear" class="absolute right-3 top-2" aria-label="Effacer">✕</button></div>
+   <select id="status" class="field !w-auto"><option value="all">Tous les statuts</option><option value="own">Possédés (1–5)</option><option value="miss">Manquants (0)</option><option value="up">À upgrader (0–2)</option><option value="hit">Hits &amp; Graals (3–5)</option><option value="flag">Flag « À améliorer »</option></select>
+   <button class="btn" data-act="view" id="viewBtn"></button><button class="btn" data-act="reset">Réinitialiser les filtres</button>
+  </div>
+  <div id="gens" class="flex flex-wrap gap-2"></div>
+ </div>
+ <div id="pager" class="flex flex-wrap items-center justify-center gap-3"></div>
+ <div id="grid"></div>
+</section>
+
+<section id="sets" hidden class="fade space-y-4">
+ <div class="glass space-y-3 p-4">
+  <div class="grid gap-2 md:grid-cols-3"><input id="setQ" class="field" placeholder="Chercher une extension (nom ou code)"><select id="setSel" class="field" aria-label="Extension"></select>
+   <select id="setStatus" class="field"><option value="all">Tous</option><option value="miss">Manquants dans ce set</option><option value="up">Basiques à upgrader (1–2)</option><option value="own">Déjà possédés (1–5)</option></select></div>
+  <div class="flex flex-wrap gap-2"><button class="btn" data-act="newSet"><i data-lucide="plus" class="h-4 w-4"></i>Extension personnalisée</button><button class="btn" data-act="refresh"><i data-lucide="refresh-cw" class="h-4 w-4"></i>Actualiser les extensions</button></div>
+  <div id="pills" class="flex flex-wrap gap-2"></div>
+ </div>
+ <div id="setInfo"></div>
+ <div id="setGrid"></div>
+</section>
+</main>
+
+<dialog id="modal"></dialog>
+<dialog id="prefsDlg">
+ <h2 class="mb-4 text-lg font-bold">Apparence</h2>
+ <div class="space-y-3 text-sm">
+  <label class="flex justify-between">Mode sombre<input type="checkbox" data-pref="dark"></label>
+  <div>Couleur d’accent<div id="accents" class="mt-2 flex flex-wrap gap-2"></div></div>
+  <label class="block">Taille des cartes<select data-pref="size" class="field"><option value="compact">Compact</option><option value="normal">Normal</option><option value="big">Grand</option></select></label>
+  <label class="flex justify-between">Position dans le classeur<input type="checkbox" data-pref="pos"></label>
+  <label class="flex justify-between">Badge de langue<input type="checkbox" data-pref="lang"></label>
+  <label class="flex justify-between">Effet lumineux des cartes Graal<input type="checkbox" data-pref="glow"></label>
+  <form method="dialog"><button class="btn on w-full">Fermer</button></form>
+ </div>
+</dialog>
+<dialog id="setDlg">
+ <form id="setForm" class="space-y-3"><h2 class="text-lg font-bold">Extension personnalisée</h2>
+  <input name="nom" required class="field" placeholder="Nom"><input name="code" required class="field" placeholder="Code / ID (ex : ME07)">
+  <textarea name="dex" class="field" rows="3" placeholder="Numéros de Pokédex (facultatif) : 1, 4 7 25"></textarea>
+  <div class="flex justify-end gap-2"><button type="button" class="btn" data-act="closeSet">Annuler</button><button class="btn on">Créer l’extension</button></div>
+ </form>
+</dialog>
+<dialog id="syncDlg">
+ <div class="space-y-3 text-sm"><h2 class="text-lg font-bold">☁️ Synchro</h2>
+  <p id="syncStatus" role="status" class="font-medium"></p>
+  <label class="block">Code de classeur (Sync ID)<input id="syncId" class="field" autocomplete="off" spellcheck="false" placeholder="16 caractères minimum"></label>
+  <p class="opacity-60">Toute personne qui a ce code peut lire et modifier le classeur. Gardez-le secret.</p>
+  <div class="flex flex-wrap gap-2"><button class="btn" data-act="genCode">Générer un code</button><button class="btn on" data-act="saveCode">Connecter</button><button class="btn" data-act="copyLink">Copier le lien de synchro</button></div>
+  <button class="btn w-full" data-act="push">Envoyer mes données locales vers le cloud</button>
+  <form method="dialog"><button class="btn w-full">Fermer</button></form>
+ </div>
+</dialog>
+<div id="toasts" popover="manual" class="fixed bottom-4 right-4 left-auto top-auto m-0 space-y-2 overflow-visible border-0 bg-transparent p-0"></div>
+
+<script>
+'use strict';
+/* ═════════ CONFIGURATION FIREBASE : COLLEZ VOS CLÉS ICI ═════════
+   Console Firebase → Paramètres du projet → Vos applications → Web (</>)
+   Remplacez les valeurs vides par celles de votre objet « firebaseConfig ».
+   Tant qu'il est vide, l'application reste en mode local.
+
+   Règles à publier dans Firestore → Règles :
+   rules_version = '2';
+   service cloud.firestore { match /databases/{database}/documents {
+     match /binders/{id} { allow get, create, update: if id.size() >= 16; }
+   }}
+   ════════════════════════════════════════════════════════════════ */
+const firebaseConfig = {
+    apiKey: "AIzaSyA1xp8jAkeSUu7a8yb9C3F4-ajM-2JwFW0",
+    authDomain: "pokedex-binder-3a0a0.firebaseapp.com",
+    projectId: "pokedex-binder-3a0a0",
+    storageBucket: "pokedex-binder-3a0a0.firebasestorage.app",
+    messagingSenderId: "749723635869",
+    appId: "1:749723635869:web:f1736c9373314fe871c474",
+    measurementId: "G-BKN8GWEJN6"
+  };
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const norm=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const pad=n=>String(n).padStart(4,'0');
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{track(k,v);try{localStorage.setItem(k,JSON.stringify(v))}catch{toast('Stockage local plein ou bloqué : exportez vos données')}};
+const art=id=>`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+
+const TIERS=['Manquant','Basique','Reverse / Holo','ex / V / GX / Promo','AR / Full Art / SR','SAR / Alt / Gold'];
+const GENS=[[1,151],[152,251],[252,386],[387,493],[494,649],[650,721],[722,809],[810,905],[906,1025]];
+const ACC={Indigo:'99 102 241','Émeraude':'16 185 129',Ambre:'217 119 6',Rose:'244 63 94',Cyan:'8 145 178'};
+const DEF={dark:true,accent:'Indigo',size:'normal',pos:true,lang:true,glow:true};
+
+let col=load('pbt_col',{}), custom=load('pbt_custom',[]), prefs={...DEF,...load('pbt_prefs',{})};
+let dexCache=load('pbt_dex',{}), mons=[], sets=[];
+const ui={gen:0,view:'all',page:1,set:'',ids:[],src:'',token:0};
+
+const entry=id=>col[id]||{t:0,l:'FR',set:'',w:false,n:''};
+const pos=id=>({p:Math.ceil(id/20),r:Math.floor((id-1)%20/5)+1,c:(id-1)%5+1});
+
+function toast(msg){
+  const box=$('#toasts'),el=document.createElement('div');
+  el.className='fade glass px-4 py-2 text-sm text-slate-900 dark:text-white';el.textContent=msg;box.append(el);
+  if(box.showPopover){if(box.matches(':popover-open'))box.hidePopover();box.showPopover()} // passe au-dessus des modales
+  setTimeout(()=>el.remove(),2600);
+}
+async function getJSON(url,opt){
+  const r=await fetch(url,{signal:AbortSignal.timeout(15000),...opt});
+  if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
+  return r.json();
+}
+/* Traitement par lots ; renvoie les résultats de allSettled */
+async function batched(list,fn,size=20,progress){
+  const out=[];
+  for(let i=0;i<list.length;i+=size){out.push(...await Promise.allSettled(list.slice(i,i+size).map(fn)));progress?.(out.length,list.length)}
+  return out;
+}
+
+/* ---------- Données ---------- */
+async function loadMons(){
+  mons=load('pbt_mons',[]);
+  if(mons.length===1025)return;
+  try{
+    const query='query{pokemon_v2_pokemonspecies(where:{id:{_lte:1025}},order_by:{id:asc}){id pokemon_v2_pokemonspeciesnames(where:{language_id:{_in:[5,9]}}){name language_id}}}';
+    const j=await getJSON('https://beta.pokeapi.co/graphql/v1beta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});
+    mons=j.data.pokemon_v2_pokemonspecies.map(s=>{const n=s.pokemon_v2_pokemonspeciesnames;return{id:s.id,name:(n.find(x=>x.language_id===5)||n[0]).name}});
+    if(mons.length!==1025)throw new Error('Liste incomplète');
+    save('pbt_mons',mons);
+  }catch{
+    const base=(await getJSON('https://pokeapi.co/api/v2/pokemon-species?limit=1025')).results;
+    mons=base.map((s,i)=>({id:i+1,name:s.name})); // noms anglais de secours
+    let ok=0;
+    await batched(mons,async m=>{const s=await getJSON(`https://pokeapi.co/api/v2/pokemon-species/${m.id}`);m.name=(s.names.find(n=>n.language.name==='fr')||{name:m.name}).name;ok++},40,
+      (a,b)=>$('#loadMsg').textContent=`API de secours : ${a} / ${b}`);
+    if(ok===1025)save('pbt_mons',mons);
+  }
+}
+async function loadSets(){
+  sets=load('pbt_sets',[]);
+  if(!sets.length){
+    try{sets=(await getJSON('https://api.tcgdex.net/v2/fr/sets')).reverse().map(s=>({id:s.id,name:s.name}));save('pbt_sets',sets)}
+    catch{toast('Catalogue TCGdex indisponible')}
+  }
+  renderSetSelect();
+}
+const allSets=()=>[...custom.map(c=>({key:'c:'+c.code,id:c.code,name:c.name})),...sets.map(s=>({key:'t:'+s.id,...s}))];
+
+/* ---------- Pokédex ---------- */
+function card(m){
+  const e=entry(m.id),p=pos(m.id);
+  return `<button class="card t${e.t}" data-id="${m.id}">
+  <div class="flex w-full justify-between text-[10px] opacity-70"><span>#${pad(m.id)}</span><span>${e.w?'<b class="text-sm text-amber-400" title="À améliorer">★</b> ':''}${e.t?`<b class="lg">${esc(e.l)}</b>`:''}</span></div>
+  <img src="${art(m.id)}" alt="" loading="lazy">
+  <strong class="w-full truncate text-xs sm:text-sm">${esc(m.name)}</strong>
+  <span class="b${e.t} my-1 max-w-full truncate rounded-full px-2 text-[10px] text-white">${TIERS[e.t]}</span>
+  <span class="pos text-[10px] opacity-60">P.${p.p} • L.${p.r} • C.${p.c}</span></button>`;
+}
+function gridClass(page){
+  if(page)return'grid grid-cols-5 gap-1 sm:gap-3 '+(prefs.size==='compact'?'mx-auto max-w-3xl':prefs.size==='normal'?'mx-auto max-w-5xl':'');
+  return'grid gap-3 '+{compact:'grid-cols-3 sm:grid-cols-5 lg:grid-cols-8',normal:'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5',big:'grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'}[prefs.size];
+}
+const MATCH={all:()=>1,own:e=>e.t>0,miss:e=>!e.t,up:e=>e.t<3,hit:e=>e.t>2,flag:e=>e.w};
+function filtered(){
+  const q=norm($('#q').value.trim()),num=q.replace('#','');
+  return mons.filter(m=>{
+    const g=GENS[ui.gen-1];
+    if(g&&(m.id<g[0]||m.id>g[1]))return false;
+    if(!MATCH[$('#status').value](entry(m.id)))return false;
+    return !q||(/^\d+$/.test(num)?m.id===+num||(num.length<4&&String(m.id).startsWith(num)):norm(m.name).includes(q));
+  });
+}
+function renderDex(){
+  const page=ui.view==='page';let list=filtered();
+  $('#viewBtn').textContent=page?'Voir la grille complète':'Voir par page (4×5)';
+  $('#gens').innerHTML=['Toutes',...GENS.map((g,i)=>`G${i+1} · ${g[0]}–${g[1]}`)].map((t,i)=>`<button class="btn !py-1 !text-xs ${ui.gen===i?'on':''}" data-gen="${i}">${t}</button>`).join('');
+  $('#pager').hidden=!page;
+  if(page){
+    const a=(ui.page-1)*20+1,b=Math.min(a+19,1025),ok=new Set(list.map(m=>m.id));
+    $('#pager').innerHTML=`<button class="btn" data-page="${ui.page-1}" ${ui.page<2?'disabled':''}>← Précédent</button>
+    <select id="pageSel" class="field !w-auto">${Array.from({length:52},(_,i)=>`<option value="${i+1}" ${i+1===ui.page?'selected':''}>${i+1} / 52</option>`).join('')}</select>
+    <button class="btn" data-page="${ui.page+1}" ${ui.page>51?'disabled':''}>Suivant →</button><span class="text-sm opacity-60">Pochettes #${pad(a)} à #${pad(b)}</span>`;
+    list=mons.slice(a-1,b); // la page garde ses 20 pochettes ; hors filtre = atténuées
+    $('#grid').innerHTML=list.map(m=>ok.has(m.id)?card(m):card(m).replace('class="card','class="card opacity-20')).join('');
+  }else $('#grid').innerHTML=list.map(card).join('')||'<p class="col-span-full py-10 text-center">Aucun Pokémon. Modifiez ou réinitialisez les filtres.</p>';
+  $('#grid').className=gridClass(page);
+}
+const bar=(n,d)=>`<div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-500/20"><div class="h-full bg-acc transition-all duration-700" style="width:${d?n/d*100:0}%"></div></div>`;
+function renderStats(){
+  const t=mons.map(m=>entry(m.id).t),count=f=>t.filter(f).length,own=count(x=>x);
+  if(!$('#stats').children.length)$('#stats').innerHTML=[0,1,2,3].map(()=>'<div class="glass p-4"><p class="text-sm opacity-60"></p><b class="text-2xl"></b><div></div></div>').join('');
+  const data=[['Pokédex global',`${own} / 1025`,`${(own/10.25).toFixed(1)} %`],['Basiques à upgrader',count(x=>x===1||x===2),'Paliers 1–2'],['Hits & Graals',count(x=>x>2),'Paliers 3–5'],['Manquants',1025-own,`★ ${mons.filter(m=>entry(m.id).w).length} à améliorer`]];
+  [...$('#stats').children].forEach((el,i)=>{const[a,b,c]=data[i];el.children[0].textContent=a;el.children[1].textContent=b;
+    if(i)el.children[2].innerHTML=`<p class="text-xs opacity-60">${c}</p>`;
+    else{const h=el.children[2];if(!h.children.length)h.innerHTML=bar(0,1)+'<p class="text-xs"></p>';requestAnimationFrame(()=>h.querySelector('.bg-acc').style.width=own/10.25+'%');h.lastChild.textContent=c}});
+}
+function refresh(){renderStats();renderDex();if(ui.set)renderSet()}
+function update(id,data){
+  col[id]={...entry(id),...data};
+  const e=col[id];if(!e.t&&!e.w&&!e.n&&!e.set)delete col[id];
+  save('pbt_col',col);refresh();
+}
+
+/* ---------- Modale ---------- */
+function openModal(id){
+  const m=mons[id-1],e={...entry(id)},p=pos(id),d=$('#modal');
+  d.innerHTML=`<div class="flex items-center gap-4"><img src="${art(id)}" alt="" class="h-32 w-32"><div><p class="text-sm opacity-60">#${pad(id)} · Génération ${GENS.findIndex(g=>id<=g[1])+1}</p><h2 class="text-2xl font-bold">${esc(m.name)}</h2><p class="text-sm">Page ${p.p} • Ligne ${p.r} • Case ${p.c}</p></div></div>
+  <div class="my-3 grid grid-cols-2 gap-2 sm:grid-cols-3">${TIERS.map((t,i)=>`<button class="btn !text-xs" data-t="${i}">${i} · ${t}</button>`).join('')}</div>
+  <div class="mb-3 flex gap-2">${['FR','JP','EN'].map(l=>`<button class="btn flex-1" data-l="${l}">${l}</button>`).join('')}</div>
+  <label class="text-sm" for="ext">Extension d’origine</label><input id="ext" class="field" autocomplete="off" role="combobox" value="${esc(e.set)}">
+  <ul id="sug" class="max-h-40 overflow-auto"></ul>
+  <label class="my-3 flex gap-2 text-sm"><input id="wish" type="checkbox" ${e.w?'checked':''}>À améliorer (flag wishlist)</label>
+  <textarea id="note" class="field" rows="2" placeholder="Notes / carte souhaitée">${esc(e.n)}</textarea>
+  <div class="mt-3 flex flex-wrap justify-end gap-2"><button class="btn mr-auto" data-m="reset">Réinitialiser</button><button class="btn" data-m="cancel">Annuler</button><button class="btn on" data-m="save">Enregistrer</button></div>`;
+  const mark=()=>{d.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',+b.dataset.t===e.t));d.querySelectorAll('[data-l]').forEach(b=>b.classList.toggle('on',b.dataset.l===e.l))};
+  const ext=d.querySelector('#ext'),sug=d.querySelector('#sug');let found=[],cur=-1;
+  const draw=()=>{sug.innerHTML=found.map((s,i)=>`<li data-s="${i}" class="cursor-pointer rounded-lg px-3 py-1 text-sm ${i===cur?'bg-acc text-white':'hover:bg-acc/20'}">${esc(s.name)} <small>(${esc(s.id)})</small></li>`).join('');sug.children[cur]?.scrollIntoView({block:'nearest'})};
+  const pick=i=>{ext.value=`${found[i].name} (${found[i].id})`;found=[];cur=-1;draw()};
+  ext.oninput=ext.onfocus=()=>{const q=norm(ext.value);found=allSets().filter(s=>norm(s.name+' '+s.id).includes(q)).slice(0,30);cur=-1;draw()};
+  ext.onkeydown=ev=>{
+    if(!found.length)return;
+    if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();cur=(cur+(ev.key==='ArrowDown'?1:cur<0?0:-1)+found.length)%found.length;draw()}
+    else if(ev.key==='Enter'){ev.preventDefault();pick(Math.max(cur,0))}
+    else if(ev.key==='Escape'){ev.preventDefault();found=[];draw()}
+  };
+  d.onclick=ev=>{
+    const b=ev.target.closest('[data-t],[data-l],[data-s],[data-m]');if(!b)return;
+    const x=b.dataset;
+    if(x.t){e.t=+x.t;mark()}else if(x.l){e.l=x.l;mark()}else if(x.s)pick(+x.s);
+    else{
+      if(x.m==='save'){update(id,{t:e.t,l:e.l,set:ext.value.trim(),w:d.querySelector('#wish').checked,n:d.querySelector('#note').value.trim()});toast(`${m.name} enregistré`)}
+      if(x.m==='reset'){delete col[id];save('pbt_col',col);refresh();toast(`${m.name} remis à Manquant`)}
+      d.close();
+    }
+  };
+  mark();d.showModal();
+}
+
+/* ---------- Extensions ---------- */
+function renderSetSelect(){
+  const q=norm($('#setQ').value),opts=(pre)=>allSets().filter(s=>s.key.startsWith(pre)&&norm(s.name+' '+s.id).includes(q)).map(s=>`<option value="${esc(s.key)}" ${s.key===ui.set?'selected':''}>${esc(s.name)} (${esc(s.id)})</option>`).join('');
+  $('#setSel').innerHTML=`<option value="">Choisir une extension</option><optgroup label="Extensions personnalisées">${opts('c:')}</optgroup><optgroup label="Catalogue TCGdex">${opts('t:')}</optgroup>`;
+  $('#pills').innerHTML=custom.map((c,i)=>`<span class="btn !py-1"><button data-set="c:${esc(c.code)}">${esc(c.name)}</button><button data-del="${i}" aria-label="Supprimer">✕</button></span>`).join('');
+}
+async function fetchDex(id,lang,token){
+  let set;
+  try{set=await getJSON(`https://api.tcgdex.net/v2/${lang}/sets/${encodeURIComponent(id)}`)}catch(e){if(e.status===404)return{ids:[],fail:0};throw e}
+  const res=await batched(set.cards||[],c=>getJSON(`https://api.tcgdex.net/v2/${lang}/cards/${encodeURIComponent(c.id)}`),20,
+    (a,b)=>{if(token===ui.token)$('#setInfo').textContent=`Analyse TCGdex ${lang.toUpperCase()} : ${a} / ${b} cartes…`});
+  const ids=res.flatMap(r=>r.value?.dexId||[]).filter(n=>n>=1&&n<=1025);
+  return{ids:[...new Set(ids)].sort((a,b)=>a-b),fail:res.filter(r=>r.status==='rejected').length};
+}
+async function chooseSet(key){
+  ui.set=key;ui.ids=[];ui.src='';const token=++ui.token;renderSetSelect();$('#setGrid').innerHTML='';
+  if(!key)return $('#setInfo').textContent='';
+  const id=key.slice(2);
+  if(key[0]==='c'){ui.ids=custom.find(c=>c.code===id)?.dex||[];ui.src='Extension personnalisée'}
+  else if(dexCache[id])({ids:ui.ids,src:ui.src}=dexCache[id]);
+  else{
+    $('#setInfo').textContent='Chargement de l’extension…';
+    try{
+      let r=await fetchDex(id,'fr',token),src='TCGdex FR';
+      if(!r.ids.length){r=await fetchDex(id,'en',token);src='Fallback EN'}
+      if(token!==ui.token)return;
+      ui.ids=r.ids;ui.src=src;
+      if(r.fail)toast(`${r.fail} carte(s) non chargée(s) : résultat partiel`);
+      else if(r.ids.length){dexCache[id]={ids:r.ids,src};save('pbt_dex',dexCache)}
+    }catch{if(token===ui.token)$('#setInfo').textContent='Chargement impossible. Vérifiez la connexion puis resélectionnez l’extension.';return}
+  }
+  renderSet();
+}
+function renderSet(){
+  if(!ui.src)return;
+  if(!ui.ids.length){$('#setInfo').innerHTML=`<p class="rounded-2xl border border-amber-500 bg-amber-500/10 p-4">${ui.set[0]==='c'?'Cette extension ne contient aucun numéro de Pokédex.':'Catalogue FR/EN en cours d’indexation…'}</p>`;$('#setGrid').innerHTML='';return}
+  const own=ui.ids.filter(i=>entry(i).t).length,f=$('#setStatus').value;
+  $('#setInfo').innerHTML=`<div class="glass p-4"><span class="rounded-full bg-acc px-2 text-xs text-white">${ui.src}</span> <b>${own} / ${ui.ids.length}</b> (${Math.round(own/ui.ids.length*100)} %)${bar(own,ui.ids.length)}</div>`;
+  $('#setGrid').className=gridClass();
+  $('#setGrid').innerHTML=ui.ids.filter(i=>{const t=entry(i).t;return f==='all'||(f==='miss'?!t:f==='up'?t===1||t===2:t>0)}).map(i=>card(mons[i-1])).join('')||'<p class="col-span-full text-center">Aucun Pokémon pour ce filtre.</p>';
+}
+
+/* ---------- Préférences, import / export ---------- */
+function applyPrefs(){
+  const h=document.documentElement;
+  h.classList.toggle('dark',!!prefs.dark);
+  h.style.setProperty('--a',ACC[prefs.accent]||ACC.Indigo);
+  h.classList.toggle('nopos',!prefs.pos);h.classList.toggle('nolang',!prefs.lang);h.classList.toggle('glow',!!prefs.glow);
+  $$('[data-pref]').forEach(el=>el[el.type==='checkbox'?'checked':'value']=prefs[el.dataset.pref]);
+  $('#accents').innerHTML=Object.keys(ACC).map(n=>`<button class="btn ${n===prefs.accent?'on':''}" data-accent="${n}">${n}</button>`).join('');
+}
+function exportData(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({collection:col,customSets:custom,preferences:prefs},null,2)],{type:'application/json'}));
+  a.download='pokedex-binder.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Export terminé');
+}
+/* Nettoie les données importées avant de les utiliser */
+function importData(d){
+  if(!d||typeof d.collection!=='object'||!d.collection)throw 0;
+  const c={};
+  for(const[k,v]of Object.entries(d.collection)){const id=+k;if(Number.isInteger(id)&&id>0&&id<=1025&&v)c[id]={t:Math.min(5,Math.max(0,parseInt(v.t)||0)),l:['FR','JP','EN'].includes(v.l)?v.l:'FR',set:String(v.set||''),w:!!v.w,n:String(v.n||'')}}
+  col=c;
+  custom=(Array.isArray(d.customSets)?d.customSets:[]).filter(s=>s?.name&&s.code).map(s=>({name:String(s.name),code:String(s.code),dex:(Array.isArray(s.dex)?s.dex:[]).filter(n=>Number.isInteger(n)&&n>0&&n<=1025)}));
+  prefs={...DEF,...d.preferences};
+  save('pbt_col',col);save('pbt_custom',custom);save('pbt_prefs',prefs);
+  applyPrefs();
+  if(ui.set[0]==='c')chooseSet(custom.some(s=>'c:'+s.code===ui.set)?ui.set:'');else renderSetSelect();
+  refresh();
+}
+
+/* ---------- Synchronisation Firestore ---------- */
+const SDK='https://www.gstatic.com/firebasejs/11.10.0/';
+const fb={api:null,db:null,ref:null,stop:null,exists:false,cache:true,error:''};
+let syncId=load('pbt_syncId',''), joined=load('pbt_joined',''), pending=load('pbt_pending',{}), isRemoteUpdate=false, stamp=Date.now();
+const configured=()=>!!(firebaseConfig.apiKey&&firebaseConfig.projectId&&firebaseConfig.appId);
+const validId=id=>/^[A-Za-z0-9_-]{16,64}$/.test(id);
+
+/* Note les modifications locales non encore confirmées par le serveur.
+   (Déclaration « function » : utilisable par save() partout dans le script.) */
+function track(k,v){
+  if(!['pbt_col','pbt_custom','pbt_prefs'].includes(k))return;
+  if(isRemoteUpdate||!syncId||joined!==syncId)return;
+  if(k==='pbt_col'){
+    const old=load(k,{});
+    for(const id of new Set([...Object.keys(old),...Object.keys(v)]))
+      if(JSON.stringify(old[id])!==JSON.stringify(v[id]))pending['c:'+id]=++stamp;
+  }else pending[k]=++stamp;
+  save('pbt_pending',pending);
+  queueMicrotask(flush); // après l'écriture dans localStorage
+}
+/* Envoie uniquement ce qui a changé : deux appareils peuvent modifier des cartes différentes */
+async function flush(){
+  const sent={...pending},keys=Object.keys(sent),ref=fb.ref;
+  if(!ref||!fb.exists||!keys.length)return showStatus();
+  const data={updatedAt:Date.now()},cards={};
+  for(const k of keys){
+    if(k.startsWith('c:'))cards[k.slice(2)]=col[k.slice(2)]||fb.api.deleteField();
+    else if(k==='pbt_custom')data.customSets=custom;
+    else data.preferences=prefs;
+  }
+  if(Object.keys(cards).length)data.collection=cards;
+  showStatus();
+  try{
+    await fb.api.setDoc(ref,data,{merge:true}); // hors ligne : attend le retour du réseau
+    if(ref!==fb.ref)return;
+    keys.forEach(k=>{if(pending[k]===sent[k])delete pending[k]});
+    save('pbt_pending',pending);fb.error='';
+  }catch(e){fb.error=e.code||e.message}
+  showStatus();
+}
+function showStatus(){
+  const waiting=Object.keys(pending).length;
+  let c='bg-slate-400',t;
+  if(!configured())t='Mode local : firebaseConfig n’est pas rempli.';
+  else if(!syncId)t='Mode local : aucun code de classeur.';
+  else if(fb.error){c='bg-red-500';t='Erreur : '+fb.error+'. Vos données restent enregistrées sur cet appareil.'}
+  else if(!navigator.onLine){c='bg-red-500';t='Hors ligne : les changements seront envoyés au retour du réseau.'}
+  else if(fb.ref&&!fb.cache&&!fb.exists){t='Connecté, mais le cloud est vide : envoyez vos données locales.'}
+  else if(!fb.ref||fb.cache||waiting){c='bg-amber-400 animate-pulse';t='Synchronisation en cours…'}
+  else{c='bg-emerald-500';t='Connecté et synchronisé en temps réel.'}
+  if(location.protocol==='file:')t+=' Fichier ouvert localement : hébergez-le pour utiliser le lien sur le téléphone.';
+  $('#dot').className='h-3 w-3 rounded-full '+c;$('#dot').title=t;$('#syncStatus').textContent=t;
+}
+function disconnect(){fb.stop?.();Object.assign(fb,{stop:null,ref:null,exists:false,cache:true,error:''})}
+function setCode(id){
+  disconnect();
+  if(id!==syncId){pending={};joined='';save('pbt_pending',pending);save('pbt_joined',joined)}
+  syncId=id;save('pbt_syncId',id);$('#syncId').value=id;
+  connect();
+}
+function markJoined(){joined=syncId;save('pbt_joined',joined)}
+async function connect(){
+  disconnect();showStatus();
+  if(!configured()||!syncId)return;
+  const id=syncId;
+  try{
+    if(!fb.api){
+      const [app,store]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-firestore.js')]);
+      if(!fb.api){fb.db=store.getFirestore(app.initializeApp(firebaseConfig));fb.api=store}
+    }
+    if(id!==syncId)return;
+    disconnect();
+    fb.ref=fb.api.doc(fb.db,'binders',id);
+    fb.stop=fb.api.onSnapshot(fb.ref,{includeMetadataChanges:true},onRemote,e=>{fb.error=e.code;showStatus()});
+  }catch(e){fb.error='Firebase inaccessible';showStatus()}
+}
+function onRemote(snap){
+  fb.cache=snap.metadata.fromCache;
+  if(fb.cache&&joined!==syncId)return showStatus(); // attendre la réponse du serveur
+  fb.exists=snap.exists();fb.error='';
+  if(!fb.exists)return showStatus();
+  if(joined!==syncId){
+    if((Object.keys(col).length||custom.length)&&!confirm('Un classeur existe déjà avec ce code. Remplacer les données de cet appareil par celles du cloud ? (Annulez pour les exporter avant.)')){setCode('');return}
+    markJoined();
+  }
+  if(!snap.metadata.hasPendingWrites)applyRemote(snap.data());
+  flush();
+}
+function applyRemote(d){
+  const collection={...d.collection};
+  let customSets=d.customSets||[], preferences=d.preferences||prefs;
+  for(const k in pending){ // les changements locaux pas encore envoyés restent prioritaires
+    if(k.startsWith('c:')){const i=k.slice(2);if(col[i])collection[i]=col[i];else delete collection[i]}
+    else if(k==='pbt_custom')customSets=custom;
+    else preferences=prefs;
+  }
+  const sig=(a,b,c)=>JSON.stringify([a,b,c],(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
+  if(sig(collection,customSets,preferences)===sig(col,custom,prefs))return;
+  isRemoteUpdate=true;
+  try{importData({collection,customSets,preferences})}finally{isRemoteUpdate=false}
+}
+async function push(){
+  if(!fb.ref)return toast('Remplissez firebaseConfig et connectez un code');
+  if(fb.cache)return toast('Attendez la réponse du serveur, puis réessayez');
+  if(fb.exists&&!confirm('Écraser le classeur du cloud avec les données de cet appareil ?'))return;
+  const ref=fb.ref;markJoined();pending={};save('pbt_pending',pending);
+  try{await fb.api.setDoc(ref,{collection:col,customSets:custom,preferences:prefs,updatedAt:Date.now()});toast('Données envoyées vers le cloud')}
+  catch(e){fb.error=e.code||e.message;toast('Envoi refusé : vérifiez les règles Firestore')}
+  showStatus();
+}
+function initSync(){
+  const link=new URLSearchParams(location.hash.slice(1)).get('sync');
+  if(link)history.replaceState(null,'',location.pathname+location.search);
+  addEventListener('online',()=>{showStatus();if(!fb.ref||fb.error)connect();else flush()});
+  addEventListener('offline',showStatus);
+  $('#syncId').value=syncId;
+  if(link&&validId(link))setCode(link);else connect();
+}
+
+/* ---------- Événements ---------- */
+const ACTIONS={
+  prefs:()=>$('#prefsDlg').showModal(),export:exportData,
+  sync:()=>{showStatus();$('#syncDlg').showModal()},
+  genCode:()=>{$('#syncId').value=Array.from(crypto.getRandomValues(new Uint8Array(20)),n=>'abcdefghijkmnpqrstuvwxyz23456789'[n%32]).join('');toast('Code généré : cliquez sur Connecter')},
+  saveCode:()=>{const id=$('#syncId').value.trim();if(id&&!validId(id))return toast('16 à 64 caractères : lettres, chiffres, - ou _');setCode(id);toast(id?'Code enregistré':'Synchro désactivée')},
+  copyLink:async()=>{if(!syncId)return toast('Connectez d’abord un code');const url=location.href.split('#')[0]+'#sync='+syncId;try{await navigator.clipboard.writeText(url);toast('Lien copié')}catch{prompt('Copiez ce lien :',url)}},
+  push,
+  clear:()=>{$('#q').value='';renderDex()},
+  view:()=>{ui.view=ui.view==='all'?'page':'all';renderDex()},
+  reset:()=>{$('#q').value='';$('#status').value='all';ui.gen=0;ui.page=1;renderDex()},
+  newSet:()=>$('#setDlg').showModal(),closeSet:()=>$('#setDlg').close(),
+  refresh:async()=>{['pbt_sets','pbt_dex'].forEach(k=>localStorage.removeItem(k));dexCache={};chooseSet('');await loadSets();if(sets.length)toast('Extensions actualisées')}
+};
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b||b.closest('#modal'))return;
+  const x=b.dataset;
+  if(x.act)ACTIONS[x.act]();
+  else if(x.tab){for(const s of['dex','sets'])$('#'+s).hidden=s!==x.tab;$$('[data-tab]').forEach(t=>t.classList.toggle('on',t===b))}
+  else if(x.gen){ui.gen=+x.gen;if(ui.gen)ui.page=Math.ceil(GENS[ui.gen-1][0]/20);renderDex()}
+  else if(x.page){ui.page=+x.page;renderDex()}
+  else if(x.set)chooseSet(x.set);
+  else if(x.del){const[c]=custom.splice(+x.del,1);save('pbt_custom',custom);chooseSet(ui.set==='c:'+c.code?'':ui.set);toast(`${c.name} supprimée`)}
+  else if(x.accent){prefs.accent=x.accent;save('pbt_prefs',prefs);applyPrefs();toast('Couleur d’accent modifiée')}
+  else if(x.id){
+    const id=+x.id;
+    if($('#quick').checked&&!$('#dex').hidden){update(id,{t:+$('#qTier').value,l:$('#qLang').value});toast(`${mons[id-1].name} : ${TIERS[entry(id).t]}`)}
+    else openModal(id);
+  }
+});
+document.addEventListener('change',ev=>{
+  const t=ev.target,k=t.dataset.pref;
+  if(k){prefs[k]=t.type==='checkbox'?t.checked:t.value;save('pbt_prefs',prefs);applyPrefs();refresh();toast(k==='dark'?'Thème modifié':'Apparence enregistrée')}
+  else if(t.id==='status')renderDex();
+  else if(t.id==='pageSel'){ui.page=+t.value;renderDex()}
+  else if(t.id==='setSel')chooseSet(t.value);
+  else if(t.id==='setStatus')renderSet();
+  else if(t.id==='quick'){$('#quickOpts').hidden=!t.checked;toast(t.checked?'Saisie rapide activée':'Saisie rapide désactivée')}
+});
+$('#q').oninput=renderDex;
+$('#setQ').oninput=renderSetSelect;
+$('#imp').onchange=async ev=>{
+  const f=ev.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(confirm('Remplacer la collection actuelle par ce fichier ?')){importData(d);toast('Import réussi')}}
+  catch{toast('Fichier invalide : choisissez un export .json de l’application')}
+  ev.target.value='';
+};
+$('#setForm').onsubmit=ev=>{
+  ev.preventDefault();
+  const f=new FormData(ev.target),name=f.get('nom').trim(),code=f.get('code').trim();
+  if(!name||!code||custom.some(c=>norm(c.code)===norm(code)))return toast('Nom requis et code unique');
+  const dex=[...new Set((f.get('dex').match(/\d+/g)||[]).map(Number).filter(n=>n>0&&n<=1025))].sort((a,b)=>a-b);
+  custom.push({name,code,dex});save('pbt_custom',custom);ev.target.reset();$('#setDlg').close();chooseSet('c:'+code);toast('Extension créée');
+};
+
+/* ---------- Démarrage ---------- */
+(async()=>{
+  applyPrefs();window.lucide?.createIcons();
+  $('#qTier').innerHTML=TIERS.map((t,i)=>`<option value="${i}" ${i===1?'selected':''}>${i} · ${t}</option>`).join('');
+  $('[data-tab=dex]').classList.add('on');
+  try{await loadMons()}catch{$('#loadMsg').textContent='Impossible de charger les Pokémon. Vérifiez la connexion puis rechargez la page.';return}
+  refresh();$('#loader').remove();loadSets();initSync();
+})();
+</script>
+</body>
+</html>
